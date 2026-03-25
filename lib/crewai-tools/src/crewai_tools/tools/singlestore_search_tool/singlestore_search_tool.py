@@ -320,7 +320,25 @@ class SingleStoreSearchTool(BaseTool):
                         )
 
                     # Get column information for each table
-                    cursor.execute(f"SHOW COLUMNS FROM {table}")
+                    table_name = table
+                    schema_name = None
+                    if "." in table:
+                        schema_name, table_name = table.split(".", 1)
+
+                    if schema_name:
+                        cursor.execute(
+                            "SELECT COLUMN_NAME, COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS "
+                            "WHERE TABLE_NAME = %s AND TABLE_SCHEMA = %s "
+                            "ORDER BY ORDINAL_POSITION",
+                            (table_name, schema_name),
+                        )
+                    else:
+                        cursor.execute(
+                            "SELECT COLUMN_NAME, COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS "
+                            "WHERE TABLE_NAME = %s AND TABLE_SCHEMA = DATABASE() "
+                            "ORDER BY ORDINAL_POSITION",
+                            (table_name,),
+                        )
                     columns = cursor.fetchall()
                     column_info = ", ".join(f"{row[0]} {row[1]}" for row in columns)
                     table_definitions.append(f"{table}({column_info})")
@@ -392,6 +410,17 @@ class SingleStoreSearchTool(BaseTool):
                 False,
                 "Only SELECT and SHOW queries are supported for security reasons.",
             )
+
+        # Basic check for multiple statements to prevent SQL injection
+        # A semicolon is only a threat if it's followed by something other than whitespace
+        if ";" in search_query:
+            # Check if there is anything after the last semicolon other than whitespace
+            after_semicolon = search_query.rstrip().split(";")[-1].strip()
+            if after_semicolon:
+                return (
+                    False,
+                    "Multiple SQL statements are not allowed for security reasons.",
+                )
 
         return True, "Valid query"
 
