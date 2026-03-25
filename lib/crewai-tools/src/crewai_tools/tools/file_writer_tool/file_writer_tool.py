@@ -6,13 +6,17 @@ from crewai.tools import BaseTool
 from pydantic import BaseModel
 
 
+_TRUE_VALUES = {"y", "yes", "t", "true", "on", "1"}
+_FALSE_VALUES = {"n", "no", "f", "false", "off", "0"}
+
+
 def strtobool(val) -> bool:
     if isinstance(val, bool):
         return val
     val = val.lower()
-    if val in ("y", "yes", "t", "true", "on", "1"):
+    if val in _TRUE_VALUES:
         return True
-    if val in ("n", "no", "f", "false", "off", "0"):
+    if val in _FALSE_VALUES:
         return False
     raise ValueError(f"invalid value to cast to bool: {val!r}")
 
